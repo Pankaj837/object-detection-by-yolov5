@@ -19,13 +19,15 @@ Week 4 focused on extending object detection to video-based analysis through obj
 
 ### Motion Analysis
 - Tracking enabled analysis of pedestrian movement over time.
-- Motion trajectories provided information about speed, direction, and movement patterns.
-- These trajectories formed the basis for behavior analysis and anomaly detection.
+- Motion trajectories carry information about speed, direction, and movement patterns.
+- These trajectories are the starting point for behavior analysis and anomaly detection (not implemented yet).
 
 ### Final Results
-- Achieved stable pedestrian tracking across video sequences.
-- Maintained identity consistency even in moderately crowded scenes.
-- Successfully produced trajectory plots and processed output videos.
+- Ran the YOLOv5s + DeepSORT pipeline on Avenue test videos (`01.avi`: 1,439 frames at 640x360, about 14 minutes on
+  CPU) and saved the annotated videos to `videos_processed/`.
+- Each confirmed track is drawn with its ID and the trajectory of its last 30 box centres.
+- Tracking quality was judged visually; no MOT metrics (MOTA, IDF1) were computed because the Avenue videos have no
+  tracking ground truth.
 - Demonstrated a complete detection-to-tracking pipeline suitable for surveillance-style analysis.
 
 

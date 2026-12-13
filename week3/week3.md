@@ -14,21 +14,24 @@ Week 3 focused on the practical implementation of training YOLOv5 models on a re
 ### Data Preprocessing
 - Conversion of MOT17 ground truth annotations to YOLO format.
 - Transformation of bounding boxes from top-left coordinate format to normalized center-based format.
-- Organization of data into training, validation, and testing folders.
+- Organization of the converted images and labels into YOLO's `images/` and `labels/` folders (all frames used for
+  training; no separate validation split was made, so validation metrics were computed on the training images).
 - Creation of a `data.yaml` file specifying dataset paths, number of classes, and class names.
 
 ### YOLOv5 Model Training
-- Training multiple YOLOv5 variants for pedestrian detection.
-- Models trained included:
-  - YOLOv5s
-  - YOLOv5m
-  - YOLOv5m with selected layers frozen
+- Training multiple YOLOv5 variants for pedestrian detection (10 epochs, 640 px, batch 16).
+- Runs recorded in the notebook (metrics on the training images):
+  - YOLOv5s, all layers: mAP@0.5 0.904, mAP@0.5:0.95 0.620
+  - YOLOv5m, all layers (stopped during the last epoch): mAP@0.5 0.927, mAP@0.5:0.95 0.677 after 9 epochs
+  - First 15 layers frozen: mAP@0.5 0.818, mAP@0.5:0.95 0.487 (the log reports a YOLOv5s-sized model, although the
+    cell names yolov5m)
 - Use of transfer learning to leverage pre-trained weights.
 - Comparison of training behavior across different model configurations.
 
 ### Model Comparison and Analysis
 - Evaluation of detection quality across different YOLOv5 models.
-- Observation of performance differences in crowded scenes.
+- Freezing layers cut training GPU memory from about 3.9 GB to 1.9 GB but lowered mAP@0.5:0.95 from 0.620 to 0.487
+  after 10 epochs; the larger YOLOv5m scored highest but used about 6.9 GB.
 - Analysis of trade-offs between detection accuracy and computational efficiency.
 
 
@@ -36,7 +39,7 @@ Week 3 focused on the practical implementation of training YOLOv5 models on a re
 ## Key Learnings
 - Dataset understanding and preprocessing are critical for successful model training.
 - YOLOv5 can be effectively trained for pedestrian detection using MOT17.
-- Freezing early layers helps retain general visual features while adapting to a specific task.
+- Freezing early layers retains general visual features and saves memory, but in these 10-epoch runs it cost accuracy.
 - Model selection depends on the balance between accuracy and inference efficiency.
 
 ## Conclusion & Next Steps
