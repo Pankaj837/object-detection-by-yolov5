@@ -8,10 +8,45 @@
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 A computer-vision project that goes from deep-learning foundations to an end-to-end **pedestrian detection and
-multi-object tracking pipeline**: a YOLOv5 detector fine-tuned on **MOT17**, combined with **DeepSORT** to keep a
-consistent ID on every person across video frames and extract their trajectories.
+multi-object tracking pipeline**: a YOLOv5 detector fine-tuned on **MOT17**, combined with **DeepSORT** to
+follow each person across video frames and extract their trajectories.
 
 ## Results
+
+**On videos it has never seen, the detector reaches mAP@0.5 0.60 and the tracker MOTA 0.30.** The original project only
+measured on its training images, which gives 0.90; both are reported below.
+
+### Detection on unseen videos
+
+[`week4/heldout_mot17.py`](week4/heldout_mot17.py) repeats the training recipe (YOLOv5s, 10 epochs, 640 px, batch 16) three
+times, each time leaving out some of the seven MOT17 training sequences and scoring only those:
+
+| Sequences left out | Precision | Recall | mAP@0.5 | mAP@0.5:0.95 |
+|:---|:---:|:---:|:---:|:---:|
+| 02, 11 | 0.756 | 0.441 | 0.544 | 0.324 |
+| 04, 13 | 0.733 | 0.404 | 0.495 | 0.260 |
+| 05, 09, 10 | 0.878 | 0.580 | 0.696 | 0.394 |
+
+Averaged over the seven sequences, mAP@0.5 is 0.60. The original model, which was trained on all seven, averages 0.88 on
+the same videos. Results differ a lot between scenes, from 0.30 (sequence 13, filmed from a bus) to 0.82 (sequence 09).
+
+### Tracking on unseen videos
+
+The same three detectors with the notebook's DeepSORT settings, scored against the MOT17 ground truth (all seven
+sequences together, 112,297 boxes, IoU 0.5):
+
+| Version | MOTA | IDF1 | Precision | Recall | ID switches |
+|:---|:---:|:---:|:---:|:---:|:---:|
+| Notebook as recorded | 0.048 | 0.336 | 0.531 | 0.475 | 879 |
+| Detector input in RGB instead of BGR | 0.066 | 0.358 | 0.540 | 0.502 | 969 |
+| RGB, and lost tracks hidden (the notebook now) | 0.304 | 0.405 | 0.770 | 0.443 | 769 |
+
+The test exposed two mistakes in the original notebook, both now fixed in it. OpenCV frames were passed to the detector with
+red and blue swapped, which cost little. The larger one: after losing a person, DeepSORT keeps predicting their position for
+up to 30 frames, and the notebook drew those guesses as if they were detections, so nearly half of the drawn boxes were
+wrong. The videos in `videos_processed/` were made before these fixes.
+
+### Original run, measured on its own training images
 
 YOLOv5s fine-tuned on the MOT17 training sequences (FRCNN copy of each sequence: 5,316 frames, 112,297 pedestrian
 boxes) for 10 epochs at 640 px, batch 16:
@@ -22,7 +57,7 @@ boxes) for 10 epochs at 640 px, batch 16:
 
 > These metrics are measured on the **same images the model was trained on**: the `data.yaml` used for training
 > points its validation set at the training images, because no held-out split was made. They show how well the model
-> fits MOT17-train, not how it generalises; see [Known limitations](#known-limitations).
+> fits MOT17-train, not how it generalises; the tables above do that.
 
 Other runs recorded in [`yolov5final.ipynb`](week4/yolov5final.ipynb), evaluated the same way:
 
@@ -51,7 +86,7 @@ PR, F1 and confusion-matrix plots, hyperparameters and per-epoch metrics are in
    fine-tuned on it ([`week4/yolov5final.ipynb`](week4/yolov5final.ipynb))
 2. **Detect and track:** on each video frame the fine-tuned YOLOv5s model (confidence 0.25, NMS IoU 0.45) finds
    pedestrians and DeepSORT (`deep-sort-realtime`, `max_age=30`) associates detections across frames using motion and
-   appearance, giving each person a stable ID ([`week4/object_tracking.ipynb`](week4/object_tracking.ipynb))
+   appearance, giving each person an ID ([`week4/object_tracking.ipynb`](week4/object_tracking.ipynb))
 3. **Visualise:** each confirmed track is drawn with its ID and the trajectory of its last 30 box centres. These
    trajectories are the starting point for motion or anomaly analysis, which is not implemented here
 
@@ -73,17 +108,17 @@ object-detection-by-yolov5
     ├── week4.md
     ├── yolov5final.ipynb     detector training and evaluation
     ├── object_tracking.ipynb YOLOv5 + DeepSORT tracking
+    ├── heldout_mot17.py      evaluation on unseen MOT17 sequences (results in heldout_results.json)
     ├── results_12/           training run: metrics, plots, weights (best.pt, last.pt)
     └── videos_processed/     tracked output videos
 ```
 
 ## Known limitations
 
-- **No held-out evaluation.** Validation used the training images, so the detection metrics above are optimistic. A
-  fair estimate needs a split by sequence (for example, hold out one or two of the seven MOT17-train sequences), not
-  by frame, because neighbouring frames are near-duplicates.
-- **Tracking is evaluated only visually.** No MOT metrics (MOTA, IDF1) are computed; the Avenue videos have no
-  tracking ground truth. MOT17-train has, but it was used for training.
+- **Weak on new scenes.** With seven training videos the detector overfits: it misses about half of the people in videos
+  it has not seen. IDs are not stable over long videos either (IDF1 0.405). More varied training data would help most.
+- **One run per split.** Each held-out detector was trained once, on frames stored at 640 px width. The Avenue videos have no
+  tracking ground truth, so results on them are judged only by eye.
 - **Label conversion** clips box centres and sizes to [0, 1] independently instead of clipping box corners, so boxes
   that extend past the frame edge are slightly distorted, and MOT17's "consider" flag (column 7) is not used.
 - **Notebook state.** The outputs are from the original Colab runs and were kept as the record of the results. Some
@@ -104,7 +139,8 @@ git clone https://github.com/ultralytics/yolov5 && pip install -r yolov5/require
 
 The [MOT17](https://motchallenge.net/data/MOT17/) dataset (and the Avenue videos for tracking) must be downloaded
 separately; the notebook converts MOT17 to YOLO format. Paths point at `/content/drive/MyDrive/...` and need
-adjusting outside Colab. CI runs `ruff check .` and validates the notebook format on every push.
+adjusting outside Colab. The commands for the held-out evaluation are at the top of `week4/heldout_mot17.py`; it took about
+40 minutes on a laptop RTX 3050. CI runs `ruff check .`, the tests, and validates the notebook format on every push.
 
 ## License
 

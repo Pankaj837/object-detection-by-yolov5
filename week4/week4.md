@@ -26,8 +26,8 @@ Week 4 focused on extending object detection to video-based analysis through obj
 - Ran the YOLOv5s + DeepSORT pipeline on Avenue test videos (`01.avi`: 1,439 frames at 640x360, about 14 minutes on
   CPU) and saved the annotated videos to `videos_processed/`.
 - Each confirmed track is drawn with its ID and the trajectory of its last 30 box centres.
-- Tracking quality was judged visually; no MOT metrics (MOTA, IDF1) were computed because the Avenue videos have no
-  tracking ground truth.
+- Tracking quality on the Avenue videos was judged visually, because they have no tracking ground truth. On MOT17 videos
+  the detector had not seen, the pipeline scores MOTA 0.30 and IDF1 0.405 (see the main README).
 - Demonstrated a complete detection-to-tracking pipeline suitable for surveillance-style analysis.
 
 

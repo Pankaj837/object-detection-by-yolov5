@@ -18,9 +18,11 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install tools
-        run: pip install "ruff>=0.6" "nbformat>=5.9"
+        run: pip install "ruff>=0.6" "nbformat>=5.9" pytest numpy scipy opencv-python-headless motmetrics
       - name: Lint (scripts and notebooks)
         run: ruff check .
+      - name: Test the held-out evaluation
+        run: pytest -q
       - name: Validate notebook format
         run: |
           python - <<'PY'
