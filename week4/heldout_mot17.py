@@ -45,6 +45,12 @@ def read_gt(work, seq):
     return np.loadtxt(work / "gt" / f"{seq}.txt", delimiter=",", ndmin=2)
 
 
+def yolo_label(x, y, w, h, width, height):
+    """One pedestrian as a YOLO label line: class, centre, size as fractions of the frame (as in yolov5final.ipynb)."""
+    cx, cy, bw, bh = map(clip01, ((x + w / 2) / width, (y + h / 2) / height, w / width, h / height))
+    return f"0 {cx:.6f} {cy:.6f} {bw:.6f} {bh:.6f}\n"
+
+
 def prepare(args):
     work = args.work
     archive = zipfile.ZipFile(args.zip)
@@ -66,10 +72,8 @@ def prepare(args):
 
         lines = defaultdict(list)
         for frame, _, x, y, w, h, _, cls, _ in read_gt(work, seq):
-            if int(cls) == 1:  # pedestrian; the same conversion as in yolov5final.ipynb
-                box = ((x + w / 2) / width, (y + h / 2) / height, w / width, h / height)
-                cx, cy, bw, bh = map(clip01, box)
-                lines[int(frame)].append(f"0 {cx:.6f} {cy:.6f} {bw:.6f} {bh:.6f}\n")
+            if int(cls) == 1:  # pedestrian
+                lines[int(frame)].append(yolo_label(x, y, w, h, width, height))
         for frame, rows in lines.items():
             (labels / f"{frame:06d}.txt").write_text("".join(rows))
 
@@ -111,7 +115,8 @@ def train(args):
     if last.exists():
         command += ["--resume", str(last.resolve())]
     else:
-        # --noval: the held-out sequences are not looked at during training, and the last epoch is used
+        # --noval: the held-out sequences are scored only after the last epoch, and last.pt is used, so nothing is
+        # chosen on them
         command += ["--data", str(data.resolve()), "--weights", "yolov5s.pt", "--img", "640", "--epochs", "10",
                     "--batch-size", "16", "--workers", str(args.workers), "--noval", "--noplots", "--exist-ok",
                     "--project", str((args.work / "runs").resolve()), "--name", f"fold{args.fold}"]

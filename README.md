@@ -13,8 +13,9 @@ follow each person across video frames and extract their trajectories.
 
 ## Results
 
-**On videos it has never seen, the detector reaches mAP@0.5 0.60 and the tracker MOTA 0.30.** The original project only
-measured on its training images, which gives 0.90; both are reported below.
+**On videos they have never seen, detectors trained with the same recipe reach mAP@0.5 0.60 (mean of seven videos), and the
+tracker reaches MOTA 0.30 (all boxes together; 0.35 as a mean over the videos).** The original project only measured on
+its training images, which gives mAP@0.5 0.90; both are reported below.
 
 ### Detection on unseen videos
 
@@ -30,6 +31,11 @@ times, each time leaving out some of the seven MOT17 training sequences and scor
 Averaged over the seven sequences, mAP@0.5 is 0.60. The original model, which was trained on all seven, averages 0.88 on
 the same videos. Results differ a lot between scenes, from 0.30 (sequence 13, filmed from a bus) to 0.82 (sequence 09).
 
+Precision and recall are at the confidence with the best F1 on those same images; mAP uses all confidences. These are plain
+YOLOv5 scores, not the MOT17 detection benchmark: every labelled pedestrian counts, even fully hidden ones, and a detection
+on a person MOT17 ignores (standing still, or on a vehicle) counts as an error. The tracking table below does apply the
+ignore rule.
+
 ### Tracking on unseen videos
 
 The same three detectors with the notebook's DeepSORT settings, scored against the MOT17 ground truth (all seven
@@ -43,8 +49,9 @@ sequences together, 112,297 boxes, IoU 0.5):
 
 The test exposed two mistakes in the original notebook, both now fixed in it. OpenCV frames were passed to the detector with
 red and blue swapped, which cost little. The larger one: after losing a person, DeepSORT keeps predicting their position for
-up to 30 frames, and the notebook drew those guesses as if they were detections, so nearly half of the drawn boxes were
-wrong. The videos in `videos_processed/` were made before these fixes.
+up to 30 frames, and the notebook drew those guesses as if they were detections. 46% of the drawn boxes were wrong; hiding
+the guesses removes about two thirds of the wrong boxes, at the cost of some correct ones (recall 0.502 to 0.443). This
+second fix was found and scored on the same seven videos, so 0.304 may be slightly optimistic. The videos in `videos_processed/` were made before these fixes.
 
 ### Original run, measured on its own training images
 
@@ -86,7 +93,7 @@ PR, F1 and confusion-matrix plots, hyperparameters and per-epoch metrics are in
    fine-tuned on it ([`week4/yolov5final.ipynb`](week4/yolov5final.ipynb))
 2. **Detect and track:** on each video frame the fine-tuned YOLOv5s model (confidence 0.25, NMS IoU 0.45) finds
    pedestrians and DeepSORT (`deep-sort-realtime`, `max_age=30`) associates detections across frames using motion and
-   appearance, giving each person an ID ([`week4/object_tracking.ipynb`](week4/object_tracking.ipynb))
+   appearance (from the package's default ImageNet MobileNetV2, not a person re-identification model), giving each person an ID ([`week4/object_tracking.ipynb`](week4/object_tracking.ipynb))
 3. **Visualise:** each confirmed track is drawn with its ID and the trajectory of its last 30 box centres. These
    trajectories are the starting point for motion or anomaly analysis, which is not implemented here
 
@@ -94,7 +101,7 @@ PR, F1 and confusion-matrix plots, hyperparameters and per-epoch metrics are in
 
 | Week | Topics | Notes |
 |---|---|---|
-| 1 | Neural networks and backprop, CNNs, PyTorch tutorials, OpenCV basics | [`week1.md`](week1/week1.md) |
+| 1 | Object-detection basics, the YOLO idea, the YOLOv5 framework | [`week1.md`](week1/week1.md) |
 | 2 | Object-detection fundamentals, single-stage detectors, YOLOv5 architecture and variants | [`week2.md`](week2/week2.md) |
 | 3 | MOT17 dataset, annotation conversion to YOLO format, training YOLOv5s / YOLOv5m, layer freezing | [`week3.md`](week3/week3.md) |
 | 4 | Tracking-by-detection with DeepSORT, trajectory extraction, final pipeline | [`week4.md`](week4/week4.md) |
@@ -109,18 +116,25 @@ object-detection-by-yolov5
     ├── yolov5final.ipynb     detector training and evaluation
     ├── object_tracking.ipynb YOLOv5 + DeepSORT tracking
     ├── heldout_mot17.py      evaluation on unseen MOT17 sequences (results in heldout_results.json)
-    ├── results_12/           training run: metrics, plots, weights (best.pt, last.pt)
+    ├── results_12/           training run "results_1" (YOLOv5 added the 2 because the folder existed): metrics, plots, weights (best.pt, last.pt)
     └── videos_processed/     tracked output videos
 ```
 
 ## Known limitations
 
-- **Weak on new scenes.** With seven training videos the detector overfits: it misses about half of the people in videos
-  it has not seen. IDs are not stable over long videos either (IDF1 0.405). More varied training data would help most.
+- **No untuned baseline.** YOLOv5s already detects people before any fine-tuning, and it was not scored on the same
+  videos, so these results do not show how much the fine-tuning helped.
+- **Weak on new scenes.** The held-out detectors, trained on four or five videos each, drop from mAP@0.5 0.86-0.93 on their
+  training videos to 0.50-0.70 on unseen ones, and find about 46% of the labelled people. Not all misses are the detector's
+  fault: 9% of the labelled boxes are fully hidden (29% in sequence 02), and NMS removes some people who overlap. IDs are
+  not stable either (IDF1 0.405). More varied training videos are the first thing to try; this was not tested.
+- **Hidden and ignored people in training.** Fully hidden people are taught as positives, and people MOT17 ignores are
+  taught as background.
 - **One run per split.** Each held-out detector was trained once, on frames stored at 640 px width. The Avenue videos have no
   tracking ground truth, so results on them are judged only by eye.
-- **Label conversion** clips box centres and sizes to [0, 1] independently instead of clipping box corners, so boxes
-  that extend past the frame edge are slightly distorted, and MOT17's "consider" flag (column 7) is not used.
+- **Label conversion** clips box centres and sizes to [0, 1] instead of clipping box corners. This changes 5.5% of the boxes,
+  mainly people whose centre is outside the frame, and for about a fifth of those the visible part is badly wrong (IoU
+  below 0.5). MOT17's "consider" flag (column 7) is not read, which changes nothing: it is set for every pedestrian box.
 - **Notebook state.** The outputs are from the original Colab runs and were kept as the record of the results. Some
   cells were edited afterwards (see the comments in the notebooks): the YOLOv5m run was interrupted, one empty cell
   still shows an old `detect.py` error, and the label-preview cells failed in the recorded run because of a syntax
