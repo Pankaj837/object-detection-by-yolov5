@@ -29,9 +29,10 @@ Week 3 focused on the practical implementation of training YOLOv5 models on a re
 - Comparison of training behavior across different model configurations.
 
 ### Model Comparison and Analysis
+- All scores here are on the training images, so they show how well each model fits them, not which is best on new videos.
 - Evaluation of detection quality across different YOLOv5 models.
-- Freezing layers cut training GPU memory from about 3.9 GB to 1.9 GB but lowered mAP@0.5:0.95 from 0.620 to 0.487
-  after 10 epochs; the larger YOLOv5m scored highest but used about 6.9 GB.
+- Freezing layers cut training GPU memory from about 3.9 GB to 1.9 GB but not training time (1.16 h against
+  1.13 h for 10 epochs), and lowered mAP@0.5:0.95 from 0.620 to 0.487; the larger YOLOv5m scored highest but used about 6.9 GB.
 - Analysis of trade-offs between detection accuracy and computational efficiency.
 
 
@@ -39,7 +40,7 @@ Week 3 focused on the practical implementation of training YOLOv5 models on a re
 ## Key Learnings
 - Dataset understanding and preprocessing are critical for successful model training.
 - YOLOv5 can be effectively trained for pedestrian detection using MOT17.
-- Freezing early layers retains general visual features and saves memory, but in these 10-epoch runs it cost accuracy.
+- Freezing early layers retains general visual features and saves memory, but in these 10-epoch runs it also lowered the fit to the training images. Whether it helps or hurts on new videos was not tested.
 - Model selection depends on the balance between accuracy and inference efficiency.
 
 ## Conclusion & Next Steps
